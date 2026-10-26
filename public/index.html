@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PricePredict AI — E-Commerce Price Predictor</title>
+  <meta name="description" content="AI-powered e-commerce product price estimation engine with normal English specifications and catalog management.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- Background Ambient Glow Effects -->
+  <div class="bg-glow bg-glow-1"></div>
+  <div class="bg-glow bg-glow-2"></div>
+
+  <!-- AUTHENTICATION SCREEN (Shown when logged out) -->
+  <main id="auth-screen" class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand-badge">
+        <span class="pulsing-dot"></span> PricePredict AI
+      </div>
+      <h1 class="auth-title">Marketplace Pricing Intelligence</h1>
+      <p class="auth-subtitle">Sign in to add new products and predict expected marketplace listing prices.</p>
+
+      <div class="auth-tabs">
+        <button id="tab-login" class="tab-btn active" onclick="switchAuthTab('login')">Sign In</button>
+        <button id="tab-register" class="tab-btn" onclick="switchAuthTab('register')">Create Account</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form" onsubmit="handleLogin(event)">
+        <div class="input-group">
+          <label for="login-email">Email Address</label>
+          <input type="email" id="login-email" placeholder="name@company.com" required value="demo@ecommerce.ai">
+        </div>
+        <div class="input-group">
+          <label for="login-password">Password</label>
+          <div class="password-wrapper">
+            <input type="password" id="login-password" placeholder="••••••••" required value="password123">
+            <button type="button" class="toggle-pwd-btn" onclick="togglePassword('login-password')">👁️</button>
+          </div>
+        </div>
+
+        <div id="login-error" class="error-banner hidden"></div>
+
+        <button type="submit" id="login-submit-btn" class="primary-btn w-full">
+          <span>Sign In to Predictor</span>
+        </button>
+
+        <div class="auth-divider">
+          <span>or try demo instantly</span>
+        </div>
+
+        <button type="button" class="demo-btn w-full" onclick="quickDemoLogin()">
+          ⚡ 1-Click Demo Access
+        </button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form hidden" onsubmit="handleRegister(event)">
+        <div class="input-group">
+          <label for="reg-name">Full Name</label>
+          <input type="text" id="reg-name" placeholder="Alex Morgan" required>
+        </div>
+        <div class="input-group">
+          <label for="reg-email">Work Email</label>
+          <input type="email" id="reg-email" placeholder="alex@company.com" required>
+        </div>
+        <div class="input-group">
+          <label for="reg-password">Password</label>
+          <div class="password-wrapper">
+            <input type="password" id="reg-password" placeholder="Create a password" required minlength="6">
+            <button type="button" class="toggle-pwd-btn" onclick="togglePassword('reg-password')">👁️</button>
+          </div>
+        </div>
+
+        <div id="register-error" class="error-banner hidden"></div>
+
+        <button type="submit" id="reg-submit-btn" class="primary-btn w-full">
+          <span>Create Account & Continue</span>
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- PREDICTOR DASHBOARD (Shown when logged in) -->
+  <div id="app-screen" class="app-wrapper hidden">
+    <!-- Top Navigation Header -->
+    <header class="navbar">
+      <div class="nav-brand">
+        <span class="pulsing-dot"></span>
+        <span class="brand-text">PricePredict <span class="brand-highlight">AI</span></span>
+        <span class="status-pill">ML Model: Active & Ready</span>
+      </div>
+
+      <div class="nav-actions">
+        <!-- Currency Selector -->
+        <div class="currency-selector">
+          <label for="currency-select" class="currency-label">Currency:</label>
+          <select id="currency-select" onchange="handleCurrencyChange()">
+            <option value="USD" selected>USD ($)</option>
+            <option value="INR">INR (₹)</option>
+            <option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option>
+          </select>
+        </div>
+
+        <!-- User Profile Pill -->
+        <div class="user-pill">
+          <div class="user-avatar" id="user-avatar">D</div>
+          <span class="user-name" id="user-display-name">Demo Analyst</span>
+        </div>
+
+        <!-- Sign Out Button -->
+        <button class="logout-btn" onclick="handleLogout()" title="Sign Out">
+          Sign Out
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="main-container">
+      <!-- Predictor & Add Product Card -->
+      <div class="predictor-card">
+        <div class="section-header">
+          <div class="header-left">
+            <h1 class="section-title">Add Product & Predict Price</h1>
+            <p class="section-desc">Enter product details below in plain, everyday English words to estimate its marketplace listing price.</p>
+          </div>
+          <button type="button" class="reset-btn" onclick="resetProductForm()" title="Clear Form">
+            🔄 Clear Form
+          </button>
+        </div>
+
+        <!-- Quick Sample Product Chips -->
+        <div class="samples-bar">
+          <span class="samples-label">⚡ Quick Fill:</span>
+          <div id="sample-chips" class="sample-chips-container">
+            <!-- Populated dynamically via JS -->
+          </div>
+        </div>
+
+        <!-- Product Input Form -->
+        <form id="prediction-form" onsubmit="handlePredictOnly(event)">
+          <div class="form-grid">
+            <!-- Column 1: General Product Details -->
+            <div class="form-col">
+              <div class="input-group">
+                <label for="prod-title">Product Name / Title <span class="req">*</span></label>
+                <input type="text" id="prod-title" placeholder="e.g. Sony WH-1000XM5 Wireless Noise-Canceling Headphones" required>
+                <span class="input-hint">Full marketing title in plain English words.</span>
+              </div>
+
+              <div class="input-group">
+                <label for="prod-brand">Brand / Manufacturer</label>
+                <input type="text" id="prod-brand" placeholder="e.g. Sony, RoadPro, Nike, Apple, Samsung">
+                <span class="input-hint">Leave blank if generic or unknown.</span>
+              </div>
+
+              <!-- Dedicated Dimensions in Normal English -->
+              <div class="input-group">
+                <label for="prod-dimensions">Physical Dimensions (Length × Width × Height)</label>
+                <input type="text" id="prod-dimensions" placeholder="e.g. 5 x 5 x 5 inches  or  10 x 4 x 2 cm">
+                <span class="input-hint">Prompted in everyday English (supports inches, cm, mm, meters).</span>
+              </div>
+
+              <!-- Dedicated Weight in Normal English -->
+              <div class="input-group">
+                <label for="prod-weight">Product Weight</label>
+                <input type="text" id="prod-weight" placeholder="e.g. 3.2 ounces  or  1.5 pounds  or  450 grams">
+                <span class="input-hint">Prompted in normal English words (supports ounces, pounds/lbs, grams, kg).</span>
+              </div>
+            </div>
+
+            <!-- Column 2: Specs, Highlights & Rating -->
+            <div class="form-col">
+              <!-- Optional Screen Size in Normal English -->
+              <div class="input-group">
+                <label for="prod-screensize">Screen / Display Size (if applicable)</label>
+                <input type="text" id="prod-screensize" placeholder="e.g. 15.6 inches  or  6.1 inch display">
+                <span class="input-hint">Leave blank if the product does not have a display.</span>
+              </div>
+
+              <!-- Key Specifications in Normal English Words -->
+              <div class="input-group">
+                <label for="prod-specs">Product Features & Specifications (in Plain English)</label>
+                <textarea id="prod-specs" rows="3" placeholder="Color: Midnight Black&#10;Connectivity: Bluetooth 5.2&#10;Battery Life: 30 hours&#10;Material: Aluminum"></textarea>
+                <span class="input-hint">Enter key features as plain English words or lines (e.g. Color: Black, Material: Cotton).</span>
+              </div>
+
+              <!-- Highlights in Normal English Words -->
+              <div class="input-group">
+                <label for="prod-highlights">Product Overview & Key Highlights</label>
+                <textarea id="prod-highlights" rows="2" placeholder="Active noise cancellation, comfortable lightweight earcups, fast USB-C charging..."></textarea>
+                <span class="input-hint">Everyday descriptive sentences or bullet points.</span>
+              </div>
+
+              <!-- Anticipated Rating -->
+              <div class="input-group">
+                <div class="label-with-val">
+                  <label for="prod-rating">Anticipated Customer Rating</label>
+                  <span id="rating-val-badge" class="slider-badge">4.5 ⭐</span>
+                </div>
+                <input type="range" id="prod-rating" min="0.0" max="5.0" step="0.1" value="4.5" oninput="updateRatingBadge(this.value)">
+                <span class="input-hint">0.0 indicates a newly launched product with no reviews yet.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Buttons: Predict vs Add & Save -->
+          <div class="form-footer">
+            <div class="action-buttons-group">
+              <button type="button" id="add-product-btn" class="secondary-btn" onclick="handleAddAndSaveProduct()">
+                <span>➕ Add to Catalog</span>
+              </button>
+              <button type="submit" id="predict-submit-btn" class="primary-btn predict-btn">
+                <span id="btn-text">🔮 Predict Price</span>
+                <div id="btn-loader" class="loader hidden"></div>
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <!-- Prediction Result Display -->
+        <div id="prediction-result" class="result-container hidden">
+          <div class="result-hero">
+            <div class="result-badge">AI Listing Price Estimate</div>
+            <div class="price-display">
+              <span class="currency-symbol" id="res-currency-sym">$</span>
+              <span class="price-value" id="res-price-val">0.00</span>
+            </div>
+            <div class="confidence-band">
+              Confidence Interval (68% Empirical Band):
+              <strong id="res-range-val">$0.00 – $0.00</strong>
+            </div>
+          </div>
+
+          <!-- Extracted Attributes Summary -->
+          <div class="features-summary">
+            <div class="feature-card">
+              <span class="feature-lbl">Normalized Brand</span>
+              <span class="feature-val" id="res-brand-val">Unknown</span>
+            </div>
+            <div class="feature-card">
+              <span class="feature-lbl">Extracted Weight</span>
+              <span class="feature-val" id="res-weight-val">Not Specified</span>
+            </div>
+            <div class="feature-card">
+              <span class="feature-lbl">Extracted Volume</span>
+              <span class="feature-val" id="res-volume-val">Not Specified</span>
+            </div>
+            <div class="feature-card">
+              <span class="feature-lbl">Base Price (USD)</span>
+              <span class="feature-val" id="res-base-usd">$0.00</span>
+            </div>
+          </div>
+
+          <div class="result-disclaimer">
+            📌 <strong>Notice:</strong> This predicted price is an econometric estimate generated by a multimodal Ridge regression model ($R^2 = 52.5\%$). Confidence intervals reflect validated test-set log-residuals.
+          </div>
+        </div>
+      </div>
+
+      <!-- ADDED PRODUCTS CATALOG SECTION -->
+      <div class="catalog-section">
+        <div class="catalog-header">
+          <div>
+            <h2 class="catalog-title">📦 My Added Products & Price Estimates</h2>
+            <p class="catalog-desc">Products added and evaluated during your active session.</p>
+          </div>
+          <span id="added-count-badge" class="count-badge">0 Products Added</span>
+        </div>
+
+        <div id="added-products-container" class="added-products-list">
+          <!-- Dynamically populated or empty state banner -->
+          <div id="empty-catalog-state" class="empty-state">
+            <div class="empty-icon">🏷️</div>
+            <h3>No Custom Products Added Yet</h3>
+            <p>Fill out the product title and plain English specifications above, then click <strong>"➕ Add to Catalog"</strong> to save and track your product price estimates.</p>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

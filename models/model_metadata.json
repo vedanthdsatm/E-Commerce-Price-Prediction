@@ -1,0 +1,40 @@
+{
+  "model_name": "Tuned Multimodal Ridge (alpha=2.0)",
+  "pipeline_file": "models/price_prediction_pipeline.joblib",
+  "pipeline_size_mb": 9.17,
+  "trained_timestamp": "2026-10-26 06:28:37 UTC",
+  "random_seed": 42,
+  "dataset_path": "data/processed/cleaned_products.csv",
+  "train_rows": 33285,
+  "val_rows": 7133,
+  "test_rows": 7133,
+  "features": [
+    "product_text",
+    "brand",
+    "rating",
+    "weight_oz",
+    "volume_cu_in",
+    "screen_size_inches"
+  ],
+  "target": "price",
+  "target_transformation": "log1p(price) -> expm1(prediction)",
+  "best_hyperparameters": {
+    "alpha": 2.0,
+    "max_text_features": 15000,
+    "max_brand_categories": 250,
+    "ngram_range": [
+      1,
+      2
+    ]
+  },
+  "validation_metrics": {
+    "mae": 38.0178,
+    "rmse": 285.3283,
+    "r2": 0.068,
+    "medae": 8.299,
+    "log_mae": 0.5195,
+    "log_rmse": 0.6973,
+    "log_r2": 0.5231,
+    "mdape_percent": 41.08
+  }
+}

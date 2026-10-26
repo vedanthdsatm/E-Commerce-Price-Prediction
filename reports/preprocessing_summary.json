@@ -1,0 +1,26 @@
+{
+  "raw_csv_path": "data/dataset.csv",
+  "output_csv_path": "data/processed/cleaned_products.csv",
+  "initial_rows": 51500,
+  "unlabelled_prices_removed": 3499,
+  "non_positive_prices_removed": 0,
+  "exact_duplicates_removed": 0,
+  "duplicate_title_brand_removed": 450,
+  "final_cleaned_rows": 47551,
+  "retained_percentage": 92.33,
+  "currency_code": "USD",
+  "currency_symbol": "$",
+  "currency_status": "Unverified / Configurable (Inferred from Amazon US catalog and US imperial units)",
+  "features_extracted": [
+    "brand",
+    "title",
+    "highlights",
+    "specifications_text",
+    "product_text",
+    "rating",
+    "weight_oz",
+    "volume_cu_in",
+    "screen_size_inches"
+  ],
+  "target": "price"
+}

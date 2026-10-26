@@ -1,0 +1,268 @@
+{
+  "model_name": "Tuned Multimodal Ridge (alpha=2.0)",
+  "test_metrics": {
+    "mae": 35.5884,
+    "rmse": 214.7509,
+    "r2": 0.1134,
+    "medae": 8.289,
+    "log_mae": 0.5119,
+    "log_rmse": 0.6973,
+    "log_r2": 0.5251,
+    "mdape_percent": 39.83,
+    "test_samples": 7133
+  },
+  "price_tier_metrics": {
+    "Budget (< $20)": {
+      "sample_count": 3804,
+      "pct_of_test": 53.33,
+      "mean_actual": 12.17,
+      "median_actual": 11.99,
+      "mean_pred": 18.68,
+      "mae": 8.25,
+      "medae": 5.02,
+      "mdape_percent": 41.21
+    },
+    "Mid-Low ($20 - $50)": {
+      "sample_count": 1924,
+      "pct_of_test": 26.97,
+      "mean_actual": 31.6,
+      "median_actual": 29.95,
+      "mean_pred": 32.54,
+      "mae": 13.26,
+      "medae": 9.74,
+      "mdape_percent": 32.39
+    },
+    "Mid-High ($50 - $150)": {
+      "sample_count": 977,
+      "pct_of_test": 13.7,
+      "mean_actual": 85.43,
+      "median_actual": 79.0,
+      "mean_pred": 60.83,
+      "mae": 38.53,
+      "medae": 32.68,
+      "mdape_percent": 42.67
+    },
+    "Premium / High-End (> $150)": {
+      "sample_count": 428,
+      "pct_of_test": 6.0,
+      "mean_actual": 499.36,
+      "median_actual": 271.88,
+      "mean_pred": 141.8,
+      "mae": 372.2,
+      "medae": 177.99,
+      "mdape_percent": 69.95
+    }
+  },
+  "major_brand_metrics": {
+    "Nike": {
+      "count": 44,
+      "median_price": 44.27,
+      "mae": 23.77,
+      "medae": 15.58,
+      "mdape_pct": 35.87
+    },
+    "Under-Armour": {
+      "count": 33,
+      "median_price": 19.36,
+      "mae": 8.41,
+      "medae": 6.89,
+      "mdape_pct": 33.84
+    },
+    "uxcell": {
+      "count": 24,
+      "median_price": 10.73,
+      "mae": 4.75,
+      "medae": 3.34,
+      "mdape_pct": 27.56
+    },
+    "Disney": {
+      "count": 21,
+      "median_price": 16.21,
+      "mae": 5.46,
+      "medae": 5.11,
+      "mdape_pct": 24.87
+    },
+    "PUMA": {
+      "count": 20,
+      "median_price": 22.95,
+      "mae": 9.49,
+      "medae": 7.01,
+      "mdape_pct": 32.56
+    },
+    "Unknown": {
+      "count": 19,
+      "median_price": 18.95,
+      "mae": 86.32,
+      "medae": 13.17,
+      "mdape_pct": 44.07
+    },
+    "Columbia": {
+      "count": 17,
+      "median_price": 30.0,
+      "mae": 12.27,
+      "medae": 5.21,
+      "mdape_pct": 13.56
+    },
+    "Carters": {
+      "count": 17,
+      "median_price": 14.99,
+      "mae": 4.75,
+      "medae": 3.74,
+      "mdape_pct": 22.49
+    },
+    "Small Parts": {
+      "count": 16,
+      "median_price": 18.56,
+      "mae": 39.48,
+      "medae": 15.69,
+      "mdape_pct": 64.56
+    },
+    "Graphics and More": {
+      "count": 15,
+      "median_price": 8.82,
+      "mae": 1.31,
+      "medae": 1.08,
+      "mdape_pct": 13.77
+    },
+    "New-Balance": {
+      "count": 15,
+      "median_price": 28.46,
+      "mae": 21.1,
+      "medae": 7.2,
+      "mdape_pct": 35.22
+    },
+    "TOYOTA": {
+      "count": 15,
+      "median_price": 61.51,
+      "mae": 163.63,
+      "medae": 35.65,
+      "mdape_pct": 42.29
+    }
+  },
+  "feature_importance": {
+    "top_positive": [
+      {
+        "feature": "highlights specifications",
+        "weight": 2.3379
+      },
+      {
+        "feature": "unit",
+        "weight": 1.8588
+      },
+      {
+        "feature": "pounds product",
+        "weight": 1.7424
+      },
+      {
+        "feature": "14k",
+        "weight": 1.6447
+      },
+      {
+        "feature": "channel",
+        "weight": 1.5972
+      },
+      {
+        "feature": "leather",
+        "weight": 1.5852
+      },
+      {
+        "feature": "series",
+        "weight": 1.5409
+      },
+      {
+        "feature": "column",
+        "weight": 1.5267
+      },
+      {
+        "feature": "reel",
+        "weight": 1.4448
+      },
+      {
+        "feature": "dry clean",
+        "weight": 1.4384
+      },
+      {
+        "feature": "bundle",
+        "weight": 1.4311
+      },
+      {
+        "feature": "1000",
+        "weight": 1.431
+      },
+      {
+        "feature": "variable",
+        "weight": 1.4271
+      },
+      {
+        "feature": "pounds",
+        "weight": 1.3912
+      },
+      {
+        "feature": "men",
+        "weight": 1.373
+      }
+    ],
+    "top_negative": [
+      {
+        "feature": "ounces",
+        "weight": -1.4917
+      },
+      {
+        "feature": "diameter highlights",
+        "weight": -1.3767
+      },
+      {
+        "feature": "carbon steel",
+        "weight": -1.3763
+      },
+      {
+        "feature": "screw",
+        "weight": -1.2934
+      },
+      {
+        "feature": "lbs",
+        "weight": -1.1939
+      },
+      {
+        "feature": "ounces product",
+        "weight": -1.184
+      },
+      {
+        "feature": "girls",
+        "weight": -1.1323
+      },
+      {
+        "feature": "panty",
+        "weight": -1.1119
+      },
+      {
+        "feature": "plastic",
+        "weight": -1.1037
+      },
+      {
+        "feature": "coupler",
+        "weight": -1.0942
+      },
+      {
+        "feature": "disposable",
+        "weight": -1.0724
+      },
+      {
+        "feature": "brand_NTE Electronics",
+        "weight": -1.0682
+      },
+      {
+        "feature": "ounces view",
+        "weight": -1.0546
+      },
+      {
+        "feature": "boys",
+        "weight": -1.0252
+      },
+      {
+        "feature": "men women",
+        "weight": -1.0048
+      }
+    ]
+  }
+}
