@@ -15,18 +15,28 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 # Ensure project root is in sys.path
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 
 import joblib
 import numpy as np
 import pandas as pd
 
 from src.preprocess import clean_single_record
-from src.train import FEATURES_LIST
 
-DEFAULT_MODEL_PATH = "models/price_prediction_pipeline.joblib"
-DEFAULT_METADATA_PATH = "models/model_metadata.json"
-DEFAULT_METRICS_PATH = "reports/metrics.json"
+FEATURES_LIST = [
+    "product_text",
+    "brand",
+    "rating",
+    "weight_oz",
+    "volume_cu_in",
+    "screen_size_inches",
+]
+
+DEFAULT_MODEL_PATH = str(BASE_DIR / "models" / "price_prediction_pipeline.joblib")
+DEFAULT_METADATA_PATH = str(BASE_DIR / "models" / "model_metadata.json")
+DEFAULT_METRICS_PATH = str(BASE_DIR / "reports" / "metrics.json")
 
 # Supported currencies and exchange rates (relative to base USD)
 CURRENCY_RATES = {
@@ -60,20 +70,38 @@ class PricePredictionEngine:
 
     def _load_resources(self) -> None:
         """Loads model pipeline, training metadata, and validation error bounds."""
+        resolved_model_path = self.model_path
+        if not os.path.exists(resolved_model_path):
+            alt = os.path.join(str(BASE_DIR), resolved_model_path)
+            if os.path.exists(alt):
+                resolved_model_path = alt
+        self.model_path = resolved_model_path
+
         if not os.path.exists(self.model_path):
             raise FileNotFoundError(
-                f"Model pipeline artifact not found at '{self.model_path}'. "
-                f"Please train the model first by running: python src/train.py"
+                f"Model pipeline artifact not found at '{self.model_path}'."
             )
 
         self.pipeline = joblib.load(self.model_path)
 
-        if os.path.exists(self.metadata_path):
-            with open(self.metadata_path, "r", encoding="utf-8") as f:
+        resolved_meta = self.metadata_path
+        if not os.path.exists(resolved_meta):
+            alt_meta = os.path.join(str(BASE_DIR), resolved_meta)
+            if os.path.exists(alt_meta):
+                resolved_meta = alt_meta
+
+        if os.path.exists(resolved_meta):
+            with open(resolved_meta, "r", encoding="utf-8") as f:
                 self.metadata = json.load(f)
 
-        if os.path.exists(self.metrics_path):
-            with open(self.metrics_path, "r", encoding="utf-8") as f:
+        resolved_metr = self.metrics_path
+        if not os.path.exists(resolved_metr):
+            alt_metr = os.path.join(str(BASE_DIR), resolved_metr)
+            if os.path.exists(alt_metr):
+                resolved_metr = alt_metr
+
+        if os.path.exists(resolved_metr):
+            with open(resolved_metr, "r", encoding="utf-8") as f:
                 self.metrics = json.load(f)
                 test_m = self.metrics.get("test_metrics", {})
                 self.log_mae = float(test_m.get("log_mae", 0.5119))

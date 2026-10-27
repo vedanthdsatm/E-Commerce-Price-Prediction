@@ -1,0 +1,15 @@
+# Development & Local Environment Requirements
+# Includes all production dependencies plus Streamlit UI, Matplotlib/Seaborn plots, and Pytest.
+
+-r requirements.txt
+
+# Local Streamlit Web Application
+streamlit>=1.28.0
+
+# Plotting & Exploratory Data Analysis
+matplotlib>=3.7.0
+seaborn>=0.12.0
+
+# Testing & Quality Assurance
+pytest>=7.3.0
+httpx>=0.24.0
