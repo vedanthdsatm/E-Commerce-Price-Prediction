@@ -1,0 +1,43 @@
+# .vercelignore
+# Prevents large data files, notebooks, caches, and offline scripts
+# from exceeding Vercel's 500 MB serverless function bundle limit.
+
+# 1. Heavy Datasets & CSV Files (~200MB+)
+data/
+dataset.csv
+*.csv
+
+# 2. Local Exploratory Notebooks
+notebooks/
+.ipynb_checkpoints/
+
+# 3. Test Suites & Python Caches
+tests/
+.pytest_cache/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 4. Streamlit & Desktop Web App (Used for local UI only)
+app.py
+.streamlit/
+main.py
+
+# 5. Offline ML Training, Data Audit, & Evaluation Scripts
+src/train.py
+src/evaluate.py
+src/data_audit.py
+
+# 6. Evaluation Reports, Figures & Documentation Assets
+reports/figures/
+reports/*.md
+reports/model_comparison.json
+reports/preprocessing_summary.json
+README.md
+
+# 7. Development Requirements & Git Metadata
+requirements-dev.txt
+.git/
+.gitignore
+.DS_Store
