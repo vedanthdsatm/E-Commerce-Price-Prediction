@@ -318,8 +318,8 @@ This project is configured for a split production architecture:
 ### Step 2: Deploy the Frontend on Vercel
 1. In the [Vercel Dashboard](https://vercel.com/dashboard), click **Add New Project** and import the same GitHub repository.
 2. Vercel detects [`vercel.json`](vercel.json) (`buildCommand: node scripts/build_vercel.mjs`, `outputDirectory: public`).
-3. Under **Environment Variables**, add:
-   - **`API_BASE_URL`** = `https://<your-render-service>.onrender.com` *(no trailing slash)*
+3. Under **Environment Variables**, optionally set (or override the default Render backend):
+   - **`API_BASE_URL`** = `https://price-prediction-api-pjxy.onrender.com` *(no trailing slash)*
 4. Click **Deploy**. During build, `scripts/build_vercel.mjs` writes `API_BASE_URL` into `public/config.js` so the static frontend calls your Render API directly.
 5. *(Recommended)* Back in Render → **Environment**, tighten `ALLOWED_ORIGINS` from `*` to your Vercel production URL (e.g. `https://<your-app>.vercel.app`).
 

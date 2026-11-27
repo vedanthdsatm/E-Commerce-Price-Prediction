@@ -14,19 +14,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const configPath = path.resolve(__dirname, '..', 'public', 'config.js');
 
+const DEFAULT_RENDER_API_URL = 'https://price-prediction-api-pjxy.onrender.com';
+
 const rawApiUrl =
   process.env.API_BASE_URL ||
   process.env.NEXT_PUBLIC_API_URL ||
   process.env.VITE_API_URL ||
-  '';
+  (process.env.VERCEL === '1' ? DEFAULT_RENDER_API_URL : '');
 
 const normalizedApiUrl = rawApiUrl.trim().replace(/\/+$/, '');
 
-if (process.env.VERCEL === '1' && !normalizedApiUrl) {
-  console.warn(
-    '[build_vercel] WARNING: API_BASE_URL is not set. Set API_BASE_URL in Vercel Project Settings -> Environment Variables to your Render URL (e.g. https://price-prediction-api.onrender.com) and redeploy.'
-  );
-} else if (normalizedApiUrl) {
+if (normalizedApiUrl) {
   console.log(`[build_vercel] Configured API_BASE_URL=${normalizedApiUrl}`);
 } else {
   console.log('[build_vercel] API_BASE_URL is empty (using same-origin mode).');

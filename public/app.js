@@ -7,12 +7,20 @@
 let SAMPLES_CACHE = [];
 let CURRENT_PRED_RESULT = null;
 
+const DEFAULT_PRODUCTION_API_URL = 'https://price-prediction-api-pjxy.onrender.com';
+
 function getApiBaseUrl() {
   const configured =
     window.APP_CONFIG && typeof window.APP_CONFIG.API_BASE_URL === 'string'
       ? window.APP_CONFIG.API_BASE_URL.trim()
       : '';
-  return configured.replace(/\/+$/, '');
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  if (window.location && window.location.hostname.endsWith('.vercel.app')) {
+    return DEFAULT_PRODUCTION_API_URL;
+  }
+  return '';
 }
 
 function apiUrl(path) {
