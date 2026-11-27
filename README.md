@@ -298,45 +298,6 @@ python -m pytest tests -v
 
 ---
 
-## ☁️ Cloud Deployment Guide (Vercel)
-
-The project includes native configuration for **Vercel** deployment via `vercel.json` and the `@vercel/python` builder.
-
-### Option A: Deploy to Vercel via CLI
-```bash
-# 1. Install Vercel CLI (if not installed)
-npm install -g vercel
-
-# 2. Login to your Vercel account
-vercel login
-
-# 3. Deploy to production
-vercel --prod
-```
-
-### Option B: Deploy to Vercel via GitHub
-1. **Push Repository to GitHub:**
-   ```bash
-   git add .
-   git commit -m "feat: E-commerce price prediction system with auth and Vercel support"
-   git push origin main
-   ```
-2. **Import to Vercel:**
-   - Go to [vercel.com/dashboard](https://vercel.com/dashboard)
-   - Click **Add New Project** and select your GitHub repository.
-   - Vercel automatically detects `vercel.json`, routes `/api/*` to `api/index.py`, and deploys the static frontend from `public/`.
-   - Click **Deploy**!
-
-### Production Retraining Strategy
-To retrain the model when a refreshed catalog is provided:
-```bash
-python src/preprocess.py
-python src/train.py
-python src/evaluate.py
-```
-The updated pipeline is saved automatically to `models/price_prediction_pipeline.joblib`.
-
----
 
 ## ⚠️ Limitations & Future Improvements
 
@@ -352,5 +313,4 @@ The updated pipeline is saved automatically to `models/price_prediction_pipeline
 
 ---
 
-## 📄 License
-This project is licensed under the MIT License - see the LICENSE file for details.
+
