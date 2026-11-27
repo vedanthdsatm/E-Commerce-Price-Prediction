@@ -1,14 +1,14 @@
-# Production Dependencies for Vercel Deployment
-# Kept minimal to stay well under Vercel's 500 MB serverless function limit.
+# Production Dependencies for Render Backend Deployment
+# Python 3.13.x (pinned via .python-version and render.yaml)
 
 # Web Framework & API Server
-fastapi>=0.100.0
-uvicorn>=0.20.0
-pydantic>=2.0.0
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+pydantic>=2.7.0,<3.0.0
 
-# Machine Learning Runtime (Required for model inference)
-scikit-learn>=1.2.0
-pandas>=1.5.0
-numpy>=1.24.0
-scipy>=1.10.0
-joblib>=1.2.0
+# Machine Learning Runtime (Exact scikit-learn version matches models/price_prediction_pipeline.joblib)
+scikit-learn==1.7.2
+pandas>=2.2.0,<3.0.0
+numpy>=2.0.0,<3.0.0
+scipy>=1.14.0,<2.0.0
+joblib>=1.4.0,<2.0.0
