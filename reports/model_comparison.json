@@ -14,7 +14,7 @@
         "log_r2": -0.0354,
         "mdape_percent": 57.4
       },
-      "train_time_sec": 0.0
+      "train_time_sec": 0.01
     },
     {
       "model_name": "Text-Only Ridge Regressor",
@@ -22,47 +22,47 @@
       "features_used": "product_text",
       "metrics": {
         "mae": 38.9692,
-        "rmse": 287.1863,
+        "rmse": 287.1864,
         "r2": 0.0558,
-        "medae": 8.7954,
+        "medae": 8.7956,
         "log_mae": 0.5409,
         "log_rmse": 0.7251,
         "log_r2": 0.4843,
         "mdape_percent": 42.17
       },
-      "train_time_sec": 5.21
+      "train_time_sec": 5.38
     },
     {
       "model_name": "Multimodal Ridge Regressor (alpha=1.0)",
       "type": "Multimodal Linear",
       "features_used": "product_text + brand + specs (weight, volume, screen, rating)",
       "metrics": {
-        "mae": 38.073,
-        "rmse": 283.8574,
+        "mae": 38.0677,
+        "rmse": 283.8564,
         "r2": 0.0776,
-        "medae": 8.5449,
+        "medae": 8.529,
         "log_mae": 0.5265,
         "log_rmse": 0.7036,
         "log_r2": 0.5144,
-        "mdape_percent": 41.45
+        "mdape_percent": 41.43
       },
-      "train_time_sec": 6.56
+      "train_time_sec": 5.81
     },
     {
       "model_name": "Tuned Multimodal Ridge (alpha=2.0)",
       "type": "Tuned Multimodal Linear",
       "features_used": "product_text + brand + specs (weight, volume, screen, rating)",
       "metrics": {
-        "mae": 38.0178,
-        "rmse": 285.3283,
+        "mae": 38.0193,
+        "rmse": 285.333,
         "r2": 0.068,
-        "medae": 8.299,
+        "medae": 8.3131,
         "log_mae": 0.5195,
         "log_rmse": 0.6973,
         "log_r2": 0.5231,
-        "mdape_percent": 41.08
+        "mdape_percent": 41.05
       },
-      "train_time_sec": 5.75
+      "train_time_sec": 5.8
     }
   ],
   "champion": "Tuned Multimodal Ridge (alpha=2.0)"

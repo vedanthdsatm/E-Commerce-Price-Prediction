@@ -1,16 +1,56 @@
 /**
  * public/app.js
- * Frontend logic for PricePredict AI (Vercel & Local Deployment)
+ * Frontend logic for PricePredict AI (Vercel Frontend + Render Backend & Local Deployment)
  * Supports normal English specifications & dimensions, product additions, and live predictions.
  */
 
 let SAMPLES_CACHE = [];
 let CURRENT_PRED_RESULT = null;
 
+function getApiBaseUrl() {
+  const configured =
+    window.APP_CONFIG && typeof window.APP_CONFIG.API_BASE_URL === 'string'
+      ? window.APP_CONFIG.API_BASE_URL.trim()
+      : '';
+  return configured.replace(/\/+$/, '');
+}
+
+function apiUrl(path) {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  return `${getApiBaseUrl()}${normalizedPath}`;
+}
+
+async function parseJsonSafe(res) {
+  const text = await res.text();
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { detail: `Server returned status ${res.status}. If Render is waking up from sleep, please retry in a few seconds.` };
+  }
+}
+
+async function checkBackendHealth() {
+  const pill = document.getElementById('backend-status-pill');
+  try {
+    const res = await fetch(apiUrl('/api/health'));
+    const data = await parseJsonSafe(res);
+    if (res.ok && data.model_loaded) {
+      if (pill) pill.textContent = 'ML Model: Active & Ready';
+      return true;
+    }
+    if (pill) pill.textContent = 'ML Model: Starting...';
+  } catch {
+    if (pill) pill.textContent = 'ML Backend: Waking Up / Offline';
+  }
+  return false;
+}
+
 // ----------------------------------------------------
 // Initialization
 // ----------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
+  checkBackendHealth();
   checkAuthSession();
   loadSampleChips();
 });
@@ -87,13 +127,13 @@ async function handleLogin(e) {
   btn.disabled = true;
 
   try {
-    const res = await fetch('/api/login', {
+    const res = await fetch(apiUrl('/api/login'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
 
-    const data = await res.json();
+    const data = await parseJsonSafe(res);
     if (!res.ok) {
       throw new Error(data.detail || 'Authentication failed.');
     }
@@ -127,13 +167,13 @@ async function handleRegister(e) {
   btn.disabled = true;
 
   try {
-    const res = await fetch('/api/register', {
+    const res = await fetch(apiUrl('/api/register'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name, email, password }),
     });
 
-    const data = await res.json();
+    const data = await parseJsonSafe(res);
     if (!res.ok) {
       throw new Error(data.detail || 'Registration failed.');
     }
@@ -160,9 +200,10 @@ function handleLogout() {
 // ----------------------------------------------------
 async function loadSampleChips() {
   try {
-    const res = await fetch('/api/samples');
+    const res = await fetch(apiUrl('/api/samples'));
     if (!res.ok) return;
-    const samples = await res.json();
+    const samples = await parseJsonSafe(res);
+    if (!Array.isArray(samples)) return;
     SAMPLES_CACHE = samples;
 
     const container = document.getElementById('sample-chips');
@@ -273,7 +314,7 @@ async function handlePredictOnly(e) {
   btnLoader.classList.remove('hidden');
 
   try {
-    const res = await fetch('/api/predict', {
+    const res = await fetch(apiUrl('/api/predict'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -282,7 +323,7 @@ async function handlePredictOnly(e) {
       body: JSON.stringify(payload),
     });
 
-    const data = await res.json();
+    const data = await parseJsonSafe(res);
     if (!res.ok) {
       if (res.status === 401) {
         handleLogout();
@@ -321,7 +362,7 @@ async function handleAddAndSaveProduct() {
   addBtn.innerHTML = '<span>Adding...</span>';
 
   try {
-    const res = await fetch('/api/products', {
+    const res = await fetch(apiUrl('/api/products'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -330,7 +371,7 @@ async function handleAddAndSaveProduct() {
       body: JSON.stringify(payload),
     });
 
-    const data = await res.json();
+    const data = await parseJsonSafe(res);
     if (!res.ok) {
       if (res.status === 401) {
         handleLogout();
@@ -402,12 +443,12 @@ async function loadAddedProducts() {
   if (!token) return;
 
   try {
-    const res = await fetch('/api/products', {
+    const res = await fetch(apiUrl('/api/products'), {
       headers: { 'Authorization': `Bearer ${token}` },
     });
     if (!res.ok) return;
 
-    const data = await res.json();
+    const data = await parseJsonSafe(res);
     const products = data.products || [];
     renderAddedProductsList(products);
   } catch (err) {
@@ -473,7 +514,7 @@ async function deleteProduct(productId) {
   if (!confirm('Remove this product from your catalog?')) return;
 
   try {
-    const res = await fetch(`/api/products/${productId}`, {
+    const res = await fetch(apiUrl(`/api/products/${productId}`), {
       method: 'DELETE',
       headers: { 'Authorization': `Bearer ${token}` },
     });

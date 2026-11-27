@@ -1,15 +1,20 @@
 """
 api/index.py
 
-FastAPI serverless backend for Vercel and local deployment.
-Provides authentication (login/register/demo session), product price prediction,
-and static asset delivery.
+FastAPI backend for Render, Vercel, and local deployment.
+Provides stateless HMAC-signed authentication (login/register/demo session),
+product price prediction, catalog management, and static asset delivery.
 """
 
+import base64
+from contextlib import asynccontextmanager
+import hashlib
+import hmac
 import json
 import os
 import secrets
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
@@ -19,28 +24,57 @@ sys.path.insert(0, str(BASE_DIR))
 
 from fastapi import Depends, FastAPI, HTTPException, Header, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from src.predict import CURRENCY_RATES, PricePredictionEngine, get_prediction_engine
 
+MODEL_PATH = os.path.join(str(BASE_DIR), "models", "price_prediction_pipeline.joblib")
+AUTH_SECRET = os.getenv("AUTH_SECRET", "pricepredict-ai-default-signing-key-2026")
+TOKEN_TTL_SECONDS = int(os.getenv("TOKEN_TTL_SECONDS", str(30 * 24 * 3600)))
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Preload ML model on server startup so first requests are fast on Render."""
+    if os.path.exists(MODEL_PATH):
+        try:
+            get_prediction_engine(MODEL_PATH)
+        except Exception as exc:
+            print(f"[STARTUP WARNING] Failed to preload prediction engine: {exc}")
+    yield
+
+
 app = FastAPI(
     title="E-Commerce Price Predictor API",
-    description="Vercel-deployable AI/ML API for real-time marketplace price estimation.",
-    version="1.0.0",
+    description="Production AI/ML API for real-time marketplace price estimation (Render + Vercel).",
+    version="1.1.0",
+    lifespan=lifespan,
 )
 
-# Enable CORS for Vercel and cross-origin requests
+
+def _parse_allowed_origins() -> List[str]:
+    raw = os.getenv("ALLOWED_ORIGINS", "*").strip()
+    if not raw or raw == "*":
+        return ["*"]
+    return [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+
+
+ALLOWED_ORIGINS = _parse_allowed_origins()
+
+# Enable CORS for Vercel frontend -> Render backend cross-origin requests.
+# Note: When allow_origins=["*"], browsers disallow allow_credentials=True;
+# our API uses Authorization: Bearer headers (not cookies), so False is standard.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=("*" not in ALLOWED_ORIGINS),
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD"],
     allow_headers=["*"],
 )
 
-# In-memory authentication store
+# In-memory authentication store (supplemented by stateless HMAC tokens)
 ACTIVE_SESSIONS: Dict[str, Dict[str, Any]] = {}
 USER_DATABASE: Dict[str, Dict[str, Any]] = {
     "admin@ecommerce.ai": {
@@ -55,13 +89,67 @@ USER_DATABASE: Dict[str, Dict[str, Any]] = {
     },
 }
 
-# Pre-populate demo sessions
+# Pre-populate demo session for direct token access
 DEMO_TOKEN = "demo-session-token-ecommerce-2026"
 ACTIVE_SESSIONS[DEMO_TOKEN] = {
     "email": "demo@ecommerce.ai",
     "name": "Demo Analyst",
     "role": "Pricing Analyst",
 }
+
+
+def _b64url_encode(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(data: str) -> bytes:
+    padding = "=" * (-len(data) % 4)
+    return base64.urlsafe_b64decode(data + padding)
+
+
+def create_signed_token(user_info: Dict[str, Any]) -> str:
+    """Creates a stateless HMAC-SHA256 signed bearer token that survives server restarts."""
+    payload = {
+        "email": user_info["email"],
+        "name": user_info["name"],
+        "role": user_info["role"],
+        "exp": int(time.time()) + TOKEN_TTL_SECONDS,
+        "jti": secrets.token_hex(8),
+    }
+    payload_b64 = _b64url_encode(
+        json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8")
+    )
+    sig = hmac.new(
+        AUTH_SECRET.encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256
+    ).digest()
+    return f"{payload_b64}.{_b64url_encode(sig)}"
+
+
+def decode_signed_token(token: str) -> Optional[Dict[str, Any]]:
+    """Verifies an HMAC-SHA256 signed bearer token and returns user claims if valid."""
+    if "." not in token:
+        return None
+    parts = token.split(".", 1)
+    if len(parts) != 2:
+        return None
+    payload_b64, sig_b64 = parts
+    expected_sig = hmac.new(
+        AUTH_SECRET.encode("utf-8"), payload_b64.encode("ascii"), hashlib.sha256
+    ).digest()
+    try:
+        provided_sig = _b64url_decode(sig_b64)
+        if not hmac.compare_digest(expected_sig, provided_sig):
+            return None
+        payload = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
+        if int(payload.get("exp", 0)) < int(time.time()):
+            return None
+        return {
+            "email": payload["email"],
+            "name": payload["name"],
+            "role": payload["role"],
+        }
+    except Exception:
+        return None
 
 
 # ---------------------------------------------------------
@@ -102,35 +190,39 @@ ADDED_PRODUCTS: List[Dict[str, Any]] = []
 # Dependency: Authentication Verifier
 # ---------------------------------------------------------
 def verify_token(authorization: Optional[str] = Header(None)) -> Dict[str, Any]:
-    """Validates authorization token for protected endpoints."""
+    """Validates authorization token (stateless HMAC token or active session)."""
     if not authorization:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required. Please log in.",
         )
-    
+
     token = authorization.replace("Bearer ", "").strip()
-    if token not in ACTIVE_SESSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Session expired or invalid. Please log in again.",
-        )
-    return ACTIVE_SESSIONS[token]
+    if token in ACTIVE_SESSIONS:
+        return ACTIVE_SESSIONS[token]
+
+    claims = decode_signed_token(token)
+    if claims is not None:
+        return claims
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Session expired or invalid. Please log in again.",
+    )
 
 
 # ---------------------------------------------------------
 # API Endpoints
 # ---------------------------------------------------------
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 def health_check():
-    """Health status and model metadata check."""
-    model_path = os.path.join(str(BASE_DIR), "models/price_prediction_pipeline.joblib")
-    is_trained = os.path.exists(model_path)
+    """Health status and model metadata check (supports Render GET/HEAD probes)."""
+    is_trained = os.path.exists(MODEL_PATH)
     return {
         "status": "healthy",
         "service": "E-Commerce Price Predictor",
         "model_loaded": is_trained,
-        "platform": "Vercel / FastAPI",
+        "platform": os.getenv("RENDER_SERVICE_NAME", "FastAPI"),
     }
 
 
@@ -157,21 +249,18 @@ def login(req: LoginRequest):
         }
         USER_DATABASE[email_clean] = user
 
-    token = secrets.token_hex(20)
-    ACTIVE_SESSIONS[token] = {
+    session_user = {
         "email": email_clean,
         "name": user["name"],
         "role": user["role"],
     }
+    token = create_signed_token(session_user)
+    ACTIVE_SESSIONS[token] = session_user
 
     return {
         "success": True,
         "token": token,
-        "user": {
-            "email": email_clean,
-            "name": user["name"],
-            "role": user["role"],
-        },
+        "user": session_user,
     }
 
 
@@ -187,21 +276,18 @@ def register(req: RegisterRequest):
         "password": req.password.strip(),
         "role": "Member",
     }
-    token = secrets.token_hex(20)
-    ACTIVE_SESSIONS[token] = {
+    session_user = {
         "email": email_clean,
         "name": req.name.strip(),
         "role": "Member",
     }
+    token = create_signed_token(session_user)
+    ACTIVE_SESSIONS[token] = session_user
 
     return {
         "success": True,
         "token": token,
-        "user": {
-            "email": email_clean,
-            "name": req.name.strip(),
-            "role": "Member",
-        },
+        "user": session_user,
     }
 
 
@@ -376,7 +462,7 @@ def get_sample_products():
 
 
 # ---------------------------------------------------------
-# Static File Mounting for Local & Full-Stack Deployment
+# Static File Mounting for Local & Full-Stack Render Deployment
 # ---------------------------------------------------------
 public_path = os.path.join(str(BASE_DIR), "public")
 if os.path.exists(public_path):
@@ -388,3 +474,13 @@ if os.path.exists(public_path):
         if os.path.exists(index_file):
             return FileResponse(index_file)
         return {"message": "E-Commerce Price Predictor API is operational. Visit /docs for Swagger UI."}
+
+    @app.get("/{asset_name}")
+    def serve_root_asset(asset_name: str):
+        """Serve root-level static assets (style.css, app.js, config.js) to match Vercel CDN paths."""
+        allowed_assets = {"style.css", "app.js", "config.js", "favicon.ico", "index.html"}
+        if asset_name in allowed_assets:
+            asset_file = os.path.join(public_path, asset_name)
+            if os.path.exists(asset_file):
+                return FileResponse(asset_file)
+        raise HTTPException(status_code=404, detail="Not Found")

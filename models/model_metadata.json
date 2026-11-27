@@ -1,8 +1,8 @@
 {
   "model_name": "Tuned Multimodal Ridge (alpha=2.0)",
   "pipeline_file": "models/price_prediction_pipeline.joblib",
-  "pipeline_size_mb": 9.17,
-  "trained_timestamp": "2026-10-26 06:28:37 UTC",
+  "pipeline_size_mb": 0.44,
+  "trained_timestamp": "2026-11-27 06:35:23 UTC",
   "random_seed": 42,
   "dataset_path": "data/processed/cleaned_products.csv",
   "train_rows": 33285,
@@ -28,13 +28,13 @@
     ]
   },
   "validation_metrics": {
-    "mae": 38.0178,
-    "rmse": 285.3283,
+    "mae": 38.0193,
+    "rmse": 285.333,
     "r2": 0.068,
-    "medae": 8.299,
+    "medae": 8.3131,
     "log_mae": 0.5195,
     "log_rmse": 0.6973,
     "log_r2": 0.5231,
-    "mdape_percent": 41.08
+    "mdape_percent": 41.05
   }
 }

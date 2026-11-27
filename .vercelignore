@@ -1,17 +1,30 @@
 # .vercelignore
-# Prevents large data files, notebooks, caches, and offline scripts
-# from exceeding Vercel's 500 MB serverless function bundle limit.
+# Vercel hosts ONLY the static frontend in public/ (built via scripts/build_vercel.mjs).
+# The FastAPI + scikit-learn ML backend runs on Render (see render.yaml).
+# Ignoring backend/ML files prevents Vercel from trying to build Python serverless functions.
 
-# 1. Heavy Datasets & CSV Files (~200MB+)
+# 1. Backend API, ML code, models, and Python dependencies (deployed on Render)
+api/
+src/
+models/
+requirements.txt
+requirements-dev.txt
+render.yaml
+.python-version
+
+# 2. Heavy Datasets & CSV Files
 data/
 dataset.csv
 *.csv
 
-# 2. Local Exploratory Notebooks
+# 3. Local Exploratory Notebooks, Streamlit & Launchers
 notebooks/
 .ipynb_checkpoints/
+app.py
+.streamlit/
+main.py
 
-# 3. Test Suites & Python Caches
+# 4. Test Suites & Python Caches
 tests/
 .pytest_cache/
 __pycache__/
@@ -19,25 +32,11 @@ __pycache__/
 *.pyo
 *.pyd
 
-# 4. Streamlit & Desktop Web App (Used for local UI only)
-app.py
-.streamlit/
-main.py
-
-# 5. Offline ML Training, Data Audit, & Evaluation Scripts
-src/train.py
-src/evaluate.py
-src/data_audit.py
-
-# 6. Evaluation Reports, Figures & Documentation Assets
-reports/figures/
-reports/*.md
-reports/model_comparison.json
-reports/preprocessing_summary.json
+# 5. Reports & Documentation
+reports/
 README.md
 
-# 7. Development Requirements & Git Metadata
-requirements-dev.txt
+# 6. Git & OS Metadata
 .git/
 .gitignore
 .DS_Store

@@ -1,0 +1,18 @@
+# Render Blueprint for PricePredict AI (FastAPI + ML Inference Backend & Full-Stack Web App)
+# Deploy via Render Dashboard -> New -> Blueprint and select this repository.
+
+services:
+  - type: web
+    name: price-prediction-api
+    runtime: python
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: uvicorn api.index:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.2"
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: AUTH_SECRET
+        generateValue: true

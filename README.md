@@ -298,6 +298,32 @@ python -m pytest tests -v
 
 ---
 
+## ☁️ Cloud Deployment Guide (Render + Vercel)
+
+This project is configured for a split production architecture:
+- **Render** hosts the **FastAPI + scikit-learn ML Backend** (and also serves the full web app standalone at `/`).
+- **Vercel** hosts the **static frontend** (`public/`) on its global edge CDN and connects to the Render backend via `API_BASE_URL`.
+
+### Step 1: Deploy the Backend on Render
+1. Push your branch to GitHub.
+2. In the [Render Dashboard](https://dashboard.render.com), click **New → Blueprint** (or **New → Web Service**) and select your repository.
+3. Render automatically detects [`render.yaml`](render.yaml):
+   - **Runtime:** Python `3.13.2`
+   - **Build Command:** `pip install --upgrade pip && pip install -r requirements.txt`
+   - **Start Command:** `uvicorn api.index:app --host 0.0.0.0 --port $PORT`
+   - **Health Check Path:** `/api/health`
+   - **Environment Variables:** `ALLOWED_ORIGINS=*`, `AUTH_SECRET` (auto-generated)
+4. Once live, note your Render URL (e.g. `https://price-prediction-api.onrender.com`) and verify `GET /api/health` returns `{"status": "healthy", "model_loaded": true}`.
+
+### Step 2: Deploy the Frontend on Vercel
+1. In the [Vercel Dashboard](https://vercel.com/dashboard), click **Add New Project** and import the same GitHub repository.
+2. Vercel detects [`vercel.json`](vercel.json) (`buildCommand: node scripts/build_vercel.mjs`, `outputDirectory: public`).
+3. Under **Environment Variables**, add:
+   - **`API_BASE_URL`** = `https://<your-render-service>.onrender.com` *(no trailing slash)*
+4. Click **Deploy**. During build, `scripts/build_vercel.mjs` writes `API_BASE_URL` into `public/config.js` so the static frontend calls your Render API directly.
+5. *(Recommended)* Back in Render → **Environment**, tighten `ALLOWED_ORIGINS` from `*` to your Vercel production URL (e.g. `https://<your-app>.vercel.app`).
+
+---
 
 ## ⚠️ Limitations & Future Improvements
 
