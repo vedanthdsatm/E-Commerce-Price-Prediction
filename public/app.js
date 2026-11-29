@@ -6,18 +6,32 @@
 
 let SAMPLES_CACHE = [];
 let CURRENT_PRED_RESULT = null;
+let BACKEND_READY = false;
+
+const DEFAULT_PRODUCTION_API_URL = 'https://price-prediction-api-pjxy.onrender.com';
+const TRANSIENT_STATUSES = new Set([502, 503, 504, 520, 522, 524]);
 
 function getApiBaseUrl() {
   const configured =
     window.APP_CONFIG && typeof window.APP_CONFIG.API_BASE_URL === 'string'
       ? window.APP_CONFIG.API_BASE_URL.trim()
       : '';
-  return configured.replace(/\/+$/, '');
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+  if (window.location && window.location.hostname.endsWith('.vercel.app')) {
+    return DEFAULT_PRODUCTION_API_URL;
+  }
+  return '';
 }
 
 function apiUrl(path) {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   return `${getApiBaseUrl()}${normalizedPath}`;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function parseJsonSafe(res) {
@@ -26,23 +40,108 @@ async function parseJsonSafe(res) {
   try {
     return JSON.parse(text);
   } catch {
-    return { detail: `Server returned status ${res.status}. If Render is waking up from sleep, please retry in a few seconds.` };
+    return {
+      detail: `Server returned status ${res.status}. The Render backend may be waking up from sleep; please retry in a moment.`,
+    };
   }
+}
+
+/**
+ * Fetches an API endpoint with automatic retries for Render free-tier cold starts.
+ * Retries only on network/timeout errors and 502/503/504 gateway statuses.
+ */
+async function fetchWithRetry(path, options = {}, retryConfig = {}) {
+  const {
+    maxAttempts = 7,
+    timeoutMs = 20000,
+    baseDelayMs = 3000,
+    onRetry = null,
+  } = retryConfig;
+
+  let lastError = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const controller = new AbortController();
+    const timerId = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const res = await fetch(apiUrl(path), {
+        ...options,
+        signal: controller.signal,
+      });
+      clearTimeout(timerId);
+
+      if (TRANSIENT_STATUSES.has(res.status) && attempt < maxAttempts) {
+        const delayMs = Math.min(baseDelayMs * attempt, 10000);
+        if (onRetry) onRetry(attempt, maxAttempts, delayMs, res.status);
+        await sleep(delayMs);
+        continue;
+      }
+
+      return res;
+    } catch (err) {
+      clearTimeout(timerId);
+      lastError = err;
+
+      if (attempt < maxAttempts) {
+        const delayMs = Math.min(baseDelayMs * attempt, 10000);
+        if (onRetry) onRetry(attempt, maxAttempts, delayMs, null);
+        await sleep(delayMs);
+        continue;
+      }
+    }
+  }
+
+  const reason =
+    lastError && lastError.name === 'AbortError'
+      ? 'Request timed out while waiting for the backend.'
+      : 'Unable to reach the ML backend right now.';
+  throw new Error(
+    `${reason} The Render free-tier server may still be waking up (~30-60s). Please try again in a few seconds.`
+  );
 }
 
 async function checkBackendHealth() {
   const pill = document.getElementById('backend-status-pill');
-  try {
-    const res = await fetch(apiUrl('/api/health'));
-    const data = await parseJsonSafe(res);
-    if (res.ok && data.model_loaded) {
-      if (pill) pill.textContent = 'ML Model: Active & Ready';
-      return true;
+  const maxAttempts = 8;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetchWithRetry(
+        '/api/health',
+        { method: 'GET' },
+        { maxAttempts: 1, timeoutMs: 12000 }
+      );
+      const data = await parseJsonSafe(res);
+      if (res.ok && data.model_loaded) {
+        BACKEND_READY = true;
+        if (pill) pill.textContent = 'ML Model: Active & Ready';
+        if (SAMPLES_CACHE.length === 0) {
+          loadSampleChips();
+        }
+        if (localStorage.getItem('pricepredict_token')) {
+          loadAddedProducts();
+        }
+        return true;
+      }
+    } catch {
+      // Render container is still booting or asleep; retry below.
     }
-    if (pill) pill.textContent = 'ML Model: Starting...';
-  } catch {
-    if (pill) pill.textContent = 'ML Backend: Waking Up / Offline';
+
+    BACKEND_READY = false;
+    if (pill) {
+      pill.textContent =
+        attempt === 1
+          ? 'ML Backend: Waking Up (30–60s)...'
+          : `ML Backend: Waking Up (${attempt}/${maxAttempts})...`;
+    }
+
+    if (attempt < maxAttempts) {
+      await sleep(Math.min(3000 * attempt, 8000));
+    }
   }
+
+  if (pill) pill.textContent = 'ML Backend: Offline (Retry Action)';
   return false;
 }
 
@@ -50,9 +149,9 @@ async function checkBackendHealth() {
 // Initialization
 // ----------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
-  checkBackendHealth();
   checkAuthSession();
   loadSampleChips();
+  checkBackendHealth();
 });
 
 // ----------------------------------------------------
@@ -122,30 +221,46 @@ async function handleLogin(e) {
   const password = document.getElementById('login-password').value.trim();
   const errBox = document.getElementById('login-error');
   const btn = document.getElementById('login-submit-btn');
+  const btnLabel = btn.querySelector('span');
+  const origText = btnLabel ? btnLabel.textContent : 'Sign In to Predictor';
 
   errBox.classList.add('hidden');
   btn.disabled = true;
+  if (btnLabel) btnLabel.textContent = 'Signing in...';
 
   try {
-    const res = await fetch(apiUrl('/api/login'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
+    const res = await fetchWithRetry(
+      '/api/login',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      },
+      {
+        onRetry: (attempt) => {
+          if (btnLabel) btnLabel.textContent = `Waking up server (${attempt})...`;
+        },
+      }
+    );
 
     const data = await parseJsonSafe(res);
     if (!res.ok) {
       throw new Error(data.detail || 'Authentication failed.');
     }
 
+    BACKEND_READY = true;
     localStorage.setItem('pricepredict_token', data.token);
     localStorage.setItem('pricepredict_user', JSON.stringify(data.user));
     showAppScreen(data.user);
+    if (SAMPLES_CACHE.length === 0) {
+      loadSampleChips();
+    }
   } catch (err) {
     errBox.textContent = err.message;
     errBox.classList.remove('hidden');
   } finally {
     btn.disabled = false;
+    if (btnLabel) btnLabel.textContent = origText;
   }
 }
 
@@ -162,30 +277,46 @@ async function handleRegister(e) {
   const password = document.getElementById('reg-password').value.trim();
   const errBox = document.getElementById('register-error');
   const btn = document.getElementById('reg-submit-btn');
+  const btnLabel = btn.querySelector('span');
+  const origText = btnLabel ? btnLabel.textContent : 'Create Account & Continue';
 
   errBox.classList.add('hidden');
   btn.disabled = true;
+  if (btnLabel) btnLabel.textContent = 'Creating account...';
 
   try {
-    const res = await fetch(apiUrl('/api/register'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email, password }),
-    });
+    const res = await fetchWithRetry(
+      '/api/register',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, password }),
+      },
+      {
+        onRetry: (attempt) => {
+          if (btnLabel) btnLabel.textContent = `Waking up server (${attempt})...`;
+        },
+      }
+    );
 
     const data = await parseJsonSafe(res);
     if (!res.ok) {
       throw new Error(data.detail || 'Registration failed.');
     }
 
+    BACKEND_READY = true;
     localStorage.setItem('pricepredict_token', data.token);
     localStorage.setItem('pricepredict_user', JSON.stringify(data.user));
     showAppScreen(data.user);
+    if (SAMPLES_CACHE.length === 0) {
+      loadSampleChips();
+    }
   } catch (err) {
     errBox.textContent = err.message;
     errBox.classList.remove('hidden');
   } finally {
     btn.disabled = false;
+    if (btnLabel) btnLabel.textContent = origText;
   }
 }
 
@@ -200,7 +331,7 @@ function handleLogout() {
 // ----------------------------------------------------
 async function loadSampleChips() {
   try {
-    const res = await fetch(apiUrl('/api/samples'));
+    const res = await fetchWithRetry('/api/samples', {}, { maxAttempts: 4, timeoutMs: 12000 });
     if (!res.ok) return;
     const samples = await parseJsonSafe(res);
     if (!Array.isArray(samples)) return;
@@ -314,14 +445,22 @@ async function handlePredictOnly(e) {
   btnLoader.classList.remove('hidden');
 
   try {
-    const res = await fetch(apiUrl('/api/predict'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+    const res = await fetchWithRetry(
+      '/api/predict',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      {
+        onRetry: (attempt) => {
+          btnText.textContent = `Waking up server (${attempt})...`;
+        },
+      }
+    );
 
     const data = await parseJsonSafe(res);
     if (!res.ok) {
@@ -362,14 +501,22 @@ async function handleAddAndSaveProduct() {
   addBtn.innerHTML = '<span>Adding...</span>';
 
   try {
-    const res = await fetch(apiUrl('/api/products'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`,
+    const res = await fetchWithRetry(
+      '/api/products',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
       },
-      body: JSON.stringify(payload),
-    });
+      {
+        onRetry: (attempt) => {
+          addBtn.innerHTML = `<span>Waking up server (${attempt})...</span>`;
+        },
+      }
+    );
 
     const data = await parseJsonSafe(res);
     if (!res.ok) {
@@ -443,9 +590,13 @@ async function loadAddedProducts() {
   if (!token) return;
 
   try {
-    const res = await fetch(apiUrl('/api/products'), {
-      headers: { 'Authorization': `Bearer ${token}` },
-    });
+    const res = await fetchWithRetry(
+      '/api/products',
+      {
+        headers: { 'Authorization': `Bearer ${token}` },
+      },
+      { maxAttempts: 3, timeoutMs: 12000 }
+    );
     if (!res.ok) return;
 
     const data = await parseJsonSafe(res);
@@ -514,7 +665,7 @@ async function deleteProduct(productId) {
   if (!confirm('Remove this product from your catalog?')) return;
 
   try {
-    const res = await fetch(apiUrl(`/api/products/${productId}`), {
+    const res = await fetchWithRetry(`/api/products/${productId}`, {
       method: 'DELETE',
       headers: { 'Authorization': `Bearer ${token}` },
     });
